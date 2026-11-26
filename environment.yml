@@ -1,0 +1,14 @@
+name: wtsearch
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - sympy
+  - mpmath
+  - numpy
+  - scipy
+  - matplotlib
+  - pytest
+  - jupyterlab
+  - pip
+  # Stage 4 (later): cobaya; Stage 5 (later): hi_class (build from source)

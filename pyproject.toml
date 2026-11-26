@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wtsearch"
+version = "0.0.1"
+description = "Agent search for well-tempered self-tuning scalar-tensor models"
+requires-python = ">=3.11"
+dependencies = ["sympy", "mpmath", "numpy", "scipy"]
+
+[tool.setuptools]
+packages = ["wtsearch"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
