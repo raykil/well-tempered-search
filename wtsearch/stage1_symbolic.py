@@ -5,7 +5,7 @@
 1c nondegenerate    - both phi'' coefficients non-zero (incl. G4_phi - X G3_X != 0)
 1d canonicalize     - strip total derivatives / field redefinitions, hash for novelty
 
-VERIFY all formulas against arXiv:2009.01720 Eqs. 2.10-2.14.
+Field equations: arXiv:2009.01720 Eqs. 2.3-2.4; conditions: Eqs. 2.11-2.14.
 """
 import sympy as sp
 
@@ -17,7 +17,7 @@ def _on_flrw(expr):
 
 
 def friedmann_F(t: Theory) -> sp.Expr:
-    """F(phi, phidot) of Eq. 2.12 (VERIFY), with A = 2 G4 - M_pl^2."""
+    """F(phi, phidot) of Eq. 2.12, with A = 2 G4 - M_pl^2."""
     A = 2 * t.G4 - Mpl**2
     F = (
         2 * X * sp.diff(t.K, X)
@@ -36,21 +36,28 @@ def lambda_cancels(t: Theory) -> bool:
     return F.has(phi) or F.has(phidot)
 
 
-def degeneracy_residual(t: Theory) -> sp.Expr:
-    """1b: return Z/Y - D/C on H = H_c; well tempered iff it vanishes identically on shell.
+def _phiddot_terms(t: Theory):
+    """(Y, Z, C, D) of Eqs. 2.3-2.4 at H = H_c, Hdot = 0, written as phi'' Y + Z = 0 and phi'' C + D = 0."""
+    A_phi, g = 2 * sp.diff(t.G4, phi), X * sp.diff(t.G3, X)
+    K_X, G3_phi, g_phi = sp.diff(t.K, X), sp.diff(t.G3, phi), sp.diff(g, phi)
+    Y = A_phi - 2 * g
+    Z = -Hc * phidot * (A_phi - 6 * g) + 2 * X * (sp.diff(A_phi, phi) - 2 * G3_phi + K_X)
+    C = K_X + 2 * X * sp.diff(K_X, X) - 2 * G3_phi - 2 * g_phi + 6 * Hc * phidot * sp.diff(g, X)
+    D = (3 * Hc * phidot * (K_X - 2 * G3_phi + 2 * g_phi) - sp.diff(t.K, phi) - 6 * Hc**2 * A_phi
+         + 2 * X * (sp.diff(K_X, phi) - sp.diff(G3_phi, phi) + 9 * Hc**2 * sp.diff(t.G3, X)))
+    return [_on_flrw(e) for e in (Y, Z, C, D)]
 
-    TODO(M0): implement Y, Z (Hdot equation) and C, D (scalar equation) from Eqs. 2.10-2.11.
-    Fast pre-filter: evaluate at random points with mpmath (50 digits) before simplifying.
-    """
-    raise NotImplementedError("degeneracy check not implemented yet (milestone M0)")
+
+def degeneracy_residual(t: Theory) -> sp.Expr:
+    """1b: Eq. 2.11 as Y D - C Z on H = H_c; degenerate iff it vanishes identically."""
+    Y, Z, C, D = _phiddot_terms(t)
+    return sp.simplify(Y * D - C * Z)
 
 
 def nondegenerate(t: Theory) -> bool:
-    """1c: both phi'' coefficients non-zero. TODO(M0): add the scalar-equation coefficient."""
-    braiding = sp.diff(t.G4, phi) - X * sp.diff(t.G3, X)
-    if sp.simplify(braiding) == 0:
-        return False
-    raise NotImplementedError("scalar-equation phi'' coefficient not implemented yet (M0)")
+    """1c: Eqs. 2.13-2.14, both phi'' coefficients non-zero."""
+    Y, _, C, _ = _phiddot_terms(t)
+    return Y != 0 and C != 0
 
 
 def canonicalize(t: Theory) -> str:

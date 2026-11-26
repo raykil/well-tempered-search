@@ -20,5 +20,5 @@ def test_well_tempered_verdict(model):
     except NotImplementedError:
         pytest.skip("stage 1b/1c not implemented yet (M0)")
     import sympy as sp
-    verdict = ok and sp.simplify(residual) == 0
+    verdict = s1.lambda_cancels(model) and ok and sp.simplify(residual) == 0
     assert verdict == model.expect_well_tempered
