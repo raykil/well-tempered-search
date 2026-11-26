@@ -5,29 +5,33 @@
 1c nondegenerate    - both phi'' coefficients non-zero (incl. G4_phi - X G3_X != 0)
 1d canonicalize     - strip total derivatives / field redefinitions, hash for novelty
 
-Field equations: arXiv:2009.01720 Eqs. 2.3-2.4; conditions: Eqs. 2.11-2.14.
+Field equations: arXiv:2009.01720 Eqs. 2.2-2.4, derived from the action in tests/test_field_equations.py.
+Conditions: Eqs. 2.11-2.14.
 """
 import sympy as sp
 
-from .models import Hc, Mpl, Theory, X, phi, phidot
+from .models import H, Hc, Hdot, Lam, Mpl, Theory, X, phi, phidot, phiddot
 
 
-def _on_flrw(expr):
-    return sp.simplify(expr.subs(X, phidot**2 / 2))
+def field_equations(t: Theory) -> list:
+    """Eqs. 2.2-2.4 on FLRW as residuals that vanish on solutions: [Friedmann, Hdot equation, scalar equation]."""
+    A = 2 * t.G4 - Mpl**2
+    A_phi, g = sp.diff(A, phi), X * sp.diff(t.G3, X)
+    K_X, G3_phi, g_phi = sp.diff(t.K, X), sp.diff(t.G3, phi), sp.diff(g, phi)
+    friedmann = 3 * H**2 * (Mpl**2 + A) - Lam - (
+        2 * X * K_X - t.K + 6 * H * phidot * g - 2 * X * G3_phi - 3 * H * phidot * A_phi)
+    hdot_eq = (2 * Hdot * (Mpl**2 + A) + phiddot * (A_phi - 2 * g) - H * phidot * (A_phi - 6 * g)
+               + 2 * X * (sp.diff(A_phi, phi) - 2 * G3_phi + K_X))
+    scalar_eq = (phiddot * (K_X + 2 * X * sp.diff(K_X, X) - 2 * G3_phi - 2 * g_phi + 6 * H * phidot * sp.diff(g, X))
+                 + 3 * H * phidot * (K_X - 2 * G3_phi + 2 * g_phi) - sp.diff(t.K, phi)
+                 + 2 * X * (sp.diff(K_X, phi) - sp.diff(G3_phi, phi)) + 6 * g * (Hdot + 3 * H**2)
+                 - 3 * A_phi * (Hdot + 2 * H**2))
+    return [e.subs(X, phidot**2 / 2) for e in (friedmann, hdot_eq, scalar_eq)]
 
 
 def friedmann_F(t: Theory) -> sp.Expr:
-    """F(phi, phidot) of Eq. 2.12, with A = 2 G4 - M_pl^2."""
-    A = 2 * t.G4 - Mpl**2
-    F = (
-        2 * X * sp.diff(t.K, X)
-        - t.K
-        + 6 * Hc * phidot * X * sp.diff(t.G3, X)
-        - 2 * X * sp.diff(t.G3, phi)
-        - 3 * Hc * phidot * sp.diff(A, phi)
-        - 3 * Hc**2 * A
-    )
-    return _on_flrw(F)
+    """F(phi, phidot) of Eq. 2.12, so that on shell Lambda = 3 H_c^2 M_pl^2 - F."""
+    return sp.simplify(3 * Hc**2 * Mpl**2 - field_equations(t)[0].subs({H: Hc, Lam: 0}))
 
 
 def lambda_cancels(t: Theory) -> bool:
@@ -38,14 +42,9 @@ def lambda_cancels(t: Theory) -> bool:
 
 def _phiddot_terms(t: Theory):
     """(Y, Z, C, D) of Eqs. 2.3-2.4 at H = H_c, Hdot = 0, written as phi'' Y + Z = 0 and phi'' C + D = 0."""
-    A_phi, g = 2 * sp.diff(t.G4, phi), X * sp.diff(t.G3, X)
-    K_X, G3_phi, g_phi = sp.diff(t.K, X), sp.diff(t.G3, phi), sp.diff(g, phi)
-    Y = A_phi - 2 * g
-    Z = -Hc * phidot * (A_phi - 6 * g) + 2 * X * (sp.diff(A_phi, phi) - 2 * G3_phi + K_X)
-    C = K_X + 2 * X * sp.diff(K_X, X) - 2 * G3_phi - 2 * g_phi + 6 * Hc * phidot * sp.diff(g, X)
-    D = (3 * Hc * phidot * (K_X - 2 * G3_phi + 2 * g_phi) - sp.diff(t.K, phi) - 6 * Hc**2 * A_phi
-         + 2 * X * (sp.diff(K_X, phi) - sp.diff(G3_phi, phi) + 9 * Hc**2 * sp.diff(t.G3, X)))
-    return [_on_flrw(e) for e in (Y, Z, C, D)]
+    hdot_eq, scalar_eq = (e.subs({H: Hc, Hdot: 0}) for e in field_equations(t)[1:])
+    return [sp.simplify(e) for e in (sp.diff(hdot_eq, phiddot), hdot_eq.subs(phiddot, 0),
+                                     sp.diff(scalar_eq, phiddot), scalar_eq.subs(phiddot, 0))]
 
 
 def degeneracy_residual(t: Theory) -> sp.Expr:

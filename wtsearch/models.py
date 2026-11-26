@@ -11,6 +11,7 @@ phi = sp.Symbol("phi", real=True)
 phidot = sp.Symbol("phidot", positive=True)
 X = sp.Symbol("X", positive=True)
 Hc, M, Mpl, lam3, s, k, r, p = sp.symbols("H_c M M_pl lambda3 s k r p", real=True)
+H, Hdot, phiddot, Lam = sp.symbols("H Hdot phiddot Lambda", real=True)
 
 
 @dataclass(frozen=True)
