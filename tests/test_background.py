@@ -1,0 +1,49 @@
+"""Stage 2 closure: run_background reproduces the Sec. 5 runs of arXiv:2009.01720 (Figs. 1-3, units M_Lambda = 1)."""
+import numpy as np
+
+from wtsearch.models import SHIFT_SYMMETRIC_G3_G4_K as SEC5, Hc, M, Mpl, lam3, s
+from wtsearch.stage2_background import run_background
+
+HC = 1e-5
+PARAMS = {Hc: HC, Mpl: 1e2, M: 1.0, lam3: -1.0, s: -0.1}  # Sec. 5.2
+
+
+def reaches_hc(t, y):
+    return y[1] - 1.001 * HC
+
+
+reaches_hc.terminal = True
+
+
+def test_de_sitter_is_exact():
+    """Fig. 1: from H_i = H_c the expansion stays at H_c and phidot grows as exp(3 H_c t), Eq. 5.8."""
+    sol = run_background(SEC5, PARAMS, 1.0, HC, 3e-5 * HC, (0, 10 / HC))
+    assert np.allclose(sol.y[1], HC, rtol=1e-9)
+    assert np.allclose(sol.y[3], 3e-5 * HC * np.exp(3 * HC * sol.t), rtol=1e-9)
+
+
+def test_matter_era_then_de_sitter():
+    """Fig. 3: dust era with H = 2/(3t), loitering, then H -> H_c near H_c t ~ 1.2e3."""
+    t_i = 5.0
+    H_i = 2 / (3 * t_i)
+    sol = run_background(SEC5, PARAMS, 1.0, H_i, 3e-5 * HC, (t_i, 2e3 / HC), rho_m_i=3e4 * H_i**2, events=reaches_hc)
+    early = sol.t < 4 * t_i
+    assert np.allclose(sol.y[1][early] * sol.t[early], 2 / 3, rtol=1e-3)
+    assert sol.status == 1 and 1e3 < HC * sol.t[-1] < 1.5e3
+    assert np.abs(sol.friedmann).max() < 1e-8
+
+
+def test_radiation_era():
+    """GR limit, not in the paper: radiation domination gives H = 1/(2t)."""
+    t_i = 5.0
+    H_i = 1 / (2 * t_i)
+    sol = run_background(SEC5, PARAMS, 1.0, H_i, 3e-5 * HC, (t_i, 4 * t_i), rho_r_i=3e4 * H_i**2)
+    assert np.allclose(sol.y[1] * sol.t, 1 / 2, rtol=1e-3)
+
+
+def test_de_sitter_attracts():
+    """Fig. 2: 30 random H_c < H_i < 100 H_c, phidot_i = 3 c_i H_c with 1e-6 < c_i < 1e-2, all reach H_c."""
+    rng = np.random.default_rng(0)
+    for H_i, c_i in zip(HC * rng.uniform(1, 100, 30), 10 ** rng.uniform(-6, -2, 30)):
+        sol = run_background(SEC5, PARAMS, 1.0, H_i, 3 * c_i * HC, (0, 1e4 / HC), events=reaches_hc)
+        assert sol.status == 1 and np.abs(sol.friedmann).max() < 1e-8
