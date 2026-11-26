@@ -2,10 +2,12 @@
 import numpy as np
 
 from wtsearch.models import SHIFT_SYMMETRIC_G3_G4_K as SEC5, Hc, M, Mpl, lam3, s
-from wtsearch.stage2_background import run_background
+from wtsearch.stage2_background import lambda_step, run_background, survives_lambda_step
 
 HC = 1e-5
 PARAMS = {Hc: HC, Mpl: 1e2, M: 1.0, lam3: -1.0, s: -0.1}  # Sec. 5.2
+# arXiv:1805.00470 Eqs. 32-34 (c_1 = kappa = 1, M_pl^2 = 1e6 in units M = 1) is the Sec. 5 model with M = 0
+PARAMS_1805 = {Hc: 1.0, Mpl: 1e3, M: 0.0, lam3: -1.0, s: -1 / (18 * np.sqrt(2))}
 
 
 def reaches_hc(t, y):
@@ -47,3 +49,21 @@ def test_de_sitter_attracts():
     for H_i, c_i in zip(HC * rng.uniform(1, 100, 30), 10 ** rng.uniform(-6, -2, 30)):
         sol = run_background(SEC5, PARAMS, 1.0, H_i, 3 * c_i * HC, (0, 1e4 / HC), events=reaches_hc)
         assert sol.status == 1 and np.abs(sol.friedmann).max() < 1e-8
+
+
+def test_lambda_step_reproduces_1805_fig4():
+    """arXiv:1805.00470 Fig. 4: Lambda 1e6 -> 1e4 at tau = 4 kicks h - kappa to about -0.8e-5, then h returns."""
+    sol = run_background(SEC5, PARAMS_1805, lambda_step(1e6, 1e4, 4.0, 0.2), 1.0, 1.0, (0, 10.0))
+    Lambda = 1e6 - (1e6 - 1e4) / 2 * (1 + np.tanh((sol.t - 4) / 0.2))
+    dip = np.argmin(sol.y[1])
+    assert -1e-5 < sol.y[1][dip] - 1 < -0.6e-5 and 3 < sol.t[dip] < 4.5
+    assert abs(sol.y[1][-1] - 1) < 1e-9
+    assert np.all(np.abs(sol.friedmann) < 1e-8 * np.maximum(np.abs(sol.y[2]), Lambda))
+
+
+def test_survives_lambda_step():
+    assert survives_lambda_step(SEC5, PARAMS_1805, 1.0, 1e6, 1e4)
+    assert survives_lambda_step(SEC5, PARAMS, 3e-10, 1.0, 1e-2)
+    # controls, not from the papers: flipping s strands H 18% below H_c; flipping both makes the 2x2 system singular
+    assert not survives_lambda_step(SEC5, {**PARAMS_1805, s: -PARAMS_1805[s]}, 1.0, 1e6, 1e4)
+    assert not survives_lambda_step(SEC5, {**PARAMS_1805, s: -PARAMS_1805[s], lam3: 1.0}, 1.0, 1e6, 1e4)
