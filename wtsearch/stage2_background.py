@@ -32,7 +32,7 @@ def equations(theory, params):
 
 
 def run_background(theory, params, Lambda, H_i, phidot_i, t_span, rho_m_i=0.0, rho_r_i=0.0, phi_guess=0.0, **kw):
-    """Integrate y = (ln a, H, phi, phidot) with phi_i fixed by the Friedmann constraint; sol.friedmann is its residual.
+    """Integrate y = (ln a, H, phi, phidot) with phi_i fixed by the Friedmann constraint; sol.friedmann is its residual, sol.ydot is dy/dt.
 
     Lambda is a number or a SymPy expression in `time`, e.g. lambda_step(...)."""
     friedmann, accel = equations(theory, params)
@@ -46,6 +46,7 @@ def run_background(theory, params, Lambda, H_i, phidot_i, t_span, rho_m_i=0.0, r
 
     sol = solve_ivp(rhs, t_span, [0.0, H_i, phi_i, phidot_i], **{"method": "Radau", "rtol": 1e-8, "atol": 1e-30, **kw})
     sol.friedmann = friedmann(*sol.y[1:], *vacuum(sol.t), *rho(sol.y[0]))
+    sol.ydot = np.array([rhs(t, y) for t, y in zip(sol.t, sol.y.T)]).T
     return sol
 
 

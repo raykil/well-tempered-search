@@ -13,3 +13,4 @@
 - Look-elsewhere: any data claim needs a mock ΛCDM null test and a random-search control.
 - Novelty: check arXiv (Appleby, Linder, Bernardo, Emond, Saffin) before calling a model new.
 - Never delete files in `data/` or `agents/memory/`.
+- Log every piece of work in `PROGRESS.md` (newest first, short) as it happens.

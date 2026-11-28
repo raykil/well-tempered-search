@@ -1,13 +1,15 @@
 """Stage 2 closure: run_background reproduces the Sec. 5 runs of arXiv:2009.01720 (Figs. 1-3, units M_Lambda = 1)."""
 import numpy as np
 
-from wtsearch.models import SHIFT_SYMMETRIC_G3_G4_K as SEC5, Hc, M, Mpl, lam3, s
+from wtsearch.models import LINEAR_G4_K as LIN, SHIFT_SYMMETRIC_G3_G4_K as SEC5, Hc, M, Mpl, k, lam3, s
 from wtsearch.stage2_background import lambda_step, run_background, survives_lambda_step
 
 HC = 1e-5
 PARAMS = {Hc: HC, Mpl: 1e2, M: 1.0, lam3: -1.0, s: -0.1}  # Sec. 5.2
 # arXiv:1805.00470 Eqs. 32-34 (c_1 = kappa = 1, M_pl^2 = 1e6 in units M = 1) is the Sec. 5 model with M = 0
 PARAMS_1805 = {Hc: 1.0, Mpl: 1e3, M: 0.0, lam3: -1.0, s: -1 / (18 * np.sqrt(2))}
+# App. A: ghost free needs k > 2A; Eq. C.8 then needs k > 2 Lambda / (9 H_c^2) ~ 2.2e9
+LIN_PARAMS = {Hc: HC, Mpl: 1e2, M: 1.0, k: 3e9}
 
 
 def reaches_hc(t, y):
@@ -49,6 +51,15 @@ def test_de_sitter_attracts():
     for H_i, c_i in zip(HC * rng.uniform(1, 100, 30), 10 ** rng.uniform(-6, -2, 30)):
         sol = run_background(SEC5, PARAMS, 1.0, H_i, 3 * c_i * HC, (0, 1e4 / HC), events=reaches_hc)
         assert sol.status == 1 and np.abs(sol.friedmann).max() < 1e-8
+
+
+def test_linear_g4_k_on_shell():
+    """App. C: 3 H_c sqrt(k - 2A) relaxes to |c| as exp(-3 H_c t) (Eq. C.7), c^2 from Eq. C.8,
+    so M_pl^2 + A -> 2 M_pl^2/3 + Lambda/(9 H_c^2) (Eq. C.9)."""
+    sol = run_background(LIN, LIN_PARAMS, 1.0, HC, 1e4, (0, 4 / HC), phi_guess=1e9)
+    w, c = 3 * HC * np.sqrt(3e9 - 2 * sol.y[2]), np.sqrt(3 * HC**2 * (2e4 + 9e9) - 2)
+    assert np.allclose(w, c + (w[0] - c) * np.exp(-3 * HC * sol.t), rtol=1e-9)
+    assert np.isclose(1e4 + sol.y[2][-1], 2e4 / 3 + 1 / (9 * HC**2), rtol=1e-5)
 
 
 def test_lambda_step_reproduces_1805_fig4():

@@ -1,15 +1,39 @@
 """Stage 3: stability along the stage-2 trajectory (alpha basis; alpha_T = 0 by construction).
 
-Conditions from arXiv:2009.01720 Appendix A (VERIFY Eqs. A.7, A.10):
-  no ghost : alpha_K + 1.5 * alpha_B**2 >= 0
-  Laplace  : (1 - alpha_B/2) * (alpha_B + 2*alpha_M) + d(H alpha_B)/dt / H**2 >= 0
-TODO(M0): alpha_K, alpha_B, alpha_M from K, G3, G4 along the trajectory; bound on alpha_M today.
+Property functions: arXiv:2009.01720 Eqs. A.1-A.4. No ghost: Eq. A.7.
+Laplace: Eq. A.10 is Bellini & Sawicki (arXiv:1404.3713) Eq. 3.13 at Hdot = 0 without matter; off de Sitter it gains
+-(2 Hdot + (rho + P)/M_*^2)/H^2, which the Hdot field equation turns into scalar terms only.
+TODO: bound on alpha_M today (M1).
 """
+import numpy as np
+import sympy as sp
+
+from .models import H, Hdot, X, phi, phidot, phiddot
+from .stage1_symbolic import field_equations
 
 
-def no_ghost(alpha_K, alpha_B):
-    return alpha_K + 1.5 * alpha_B**2 >= 0
+def alphas(t):
+    """(alpha_M, alpha_B, alpha_K), Eqs. A.2-A.4 with M_*^2 = 2 G4."""
+    A_phi, g, K_X = sp.diff(2 * t.G4, phi), X * sp.diff(t.G3, X), sp.diff(t.K, X)
+    kinetic = (2 * X * (K_X + 2 * X * sp.diff(K_X, X) - 2 * sp.diff(t.G3, phi) - 2 * sp.diff(g, phi))
+               + 12 * H * phidot * X * sp.diff(g, X))
+    return [(e / (2 * H * t.G4)).subs(X, phidot**2 / 2) for e in (phidot * A_phi, phidot * (2 * g - A_phi), kinetic / H)]
 
 
-def laplace_stable(alpha_B, alpha_M, dHalphaB_dt, H):
-    return (1 - alpha_B / 2) * (alpha_B + 2 * alpha_M) + dHalphaB_dt / H**2 >= 0
+def no_ghost(t):
+    _, aB, aK = alphas(t)
+    return aK + 3 * aB**2 / 2
+
+
+def laplace(t):
+    """c_s^2 times no_ghost(t); Eq. A.10 plus the off-de-Sitter term."""
+    aM, aB, _ = alphas(t)
+    HaB_dot = sp.diff(H * aB, phi) * phidot + sp.diff(H * aB, phidot) * phiddot
+    off_de_sitter = field_equations(t)[1].subs(Hdot, 0) / (2 * t.G4)
+    return (1 - aB / 2) * (aB + 2 * aM) + (HaB_dot + off_de_sitter) / H**2
+
+
+def stability(theory, params, sol):
+    """(no_ghost, laplace) at every point of a stage-2 solution; the stage passes where both are >= 0."""
+    checks = sp.lambdify((H, phi, phidot, phiddot), [no_ghost(theory).subs(params), laplace(theory).subs(params)])
+    return [np.broadcast_to(c, sol.t.shape) for c in checks(*sol.y[1:], sol.ydot[3])]
