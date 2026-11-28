@@ -2,7 +2,7 @@
 
 M0, the closure test, means reproducing published results before trusting the pipeline on new models. Both published
 well-tempered models now go through stages 1–3 and reproduce arXiv:2009.01720, except one qualitative matter-era claim
-for the Eq. 3.8 model (below). 21 tests pass. No search has run yet.
+for the Eq. 3.8 model (below). 24 tests pass, with no skips. No search has run yet.
 Newest entries first. Paper links point to the physical PDF page. Jargon and symbols are defined in the [glossary](#glossary).
 Each entry gives an approximate overall progress toward the finished project and paper. It is weighted
 M0 10%, M1 15%, M2 35%, M3 15%, M4 10%, paper 15%. It measures work done; it does not promise that the search finds a model.
@@ -11,11 +11,39 @@ M0 10%, M1 15%, M2 35%, M3 15%, M4 10%, paper 15%. It measures work done; it doe
 | --- | --- |
 | 1a–1c symbolic (Λ cancels, degeneracy, non-degeneracy) | done, matches the paper |
 | 1d canonicalize | not started (M2) |
-| 2 background | integrator done; pass/fail checks for new candidates partly done |
+| 2 background | done: integrator and pass/fail checks (matter era, attractor, Λ step, Λ scan) |
 | 3 stability | done; α_M bound today left for M1 |
 | 4 data | not started (M1) |
 
-## 2026-11-28 · Linear G4 + K model (Eq. 3.8) through stages 2–3 (not committed yet)
+## 2026-11-28 · Stage 2 pass/fail checks and the Λ scan (not committed yet)
+
+**Overall: ~10%.** M0 is essentially done: stages 1–3 run on both published models with no skipped tests. The
+numerical-floor fix carries over to later milestones.
+
+**Idea.** Until now, stage 2 could only integrate a model. A search needs yes/no verdicts computed by code. These cover the
+background part of README condition 2: a GR-like matter era, an approach to H_c from many starting points, and the same
+behaviour whatever Λ is.
+
+- `stage2_background.py` adds:
+  - `matter_era`: start matter-dominated (the Fig. 3 setup) and pass if H·t stays within 1% of 2/3 over a factor of 10 in time.
+    The Sec. 5 model passes (0.2% off). The Eq. 3.8 model fails, already 14% off at 2 t_i, as found in the entry below.
+  - `attracts`: pass if every starting point reaches H_c by a set time, with the Friedmann constraint held to 1e-8 Λ.
+    Running it across many decades of Λ is the Λ scan.
+  - `reaches`, the stop-at-H_c event, moved from the tests into the module.
+- **Λ scan of the Sec. 5 model** (start at H_i = 10 H_c, deadline 10/H_c; the universe is about 1/H_c old):
+  - With M = 0, H_c is reached at the same time, H_c t ≈ 1.2, for Λ = 1e-2 to 1e12 (Λ/H_c² = 1e8 to 1e22).
+  - With M = 1, the approach slows in proportion to Λ once Λ ≳ 1e5. It takes H_c t ≈ 740 at Λ = 1e6 and ~1e5 at
+    Λ = 1e8. The Friedmann residual stays at machine precision, so this is physics, not numerics.
+  - **Why, proven in SymPy:** the shift φ → φ − Λ/λ³ removes Λ from every equation except one, where the Planck mass
+    becomes M_pl² + MΛ/|λ³|. The tadpole −λ³φ is what absorbs Λ, and because φ also sets the Planck mass, Λ leaks into it.
+    So the model tunes Λ away only while MΛ/|λ³| ≪ M_pl². With M = 0 the shift removes Λ completely, so that scan mainly
+    checks that the code keeps precision with φ up to 1e12.
+  - The paper hints at this ("Hierarchical mass scales can appear in observed quantities",
+    [Sec. 5.1, p. 14](https://arxiv.org/pdf/2009.01720v1#page=14)) but does not quantify it.
+- New tests: `test_matter_era_check`, `test_lambda_only_shifts_planck_mass` (the SymPy proof) and `test_lambda_scan`.
+  The Fig. 2 test now goes through `attracts`.
+
+## 2026-11-28 · Linear G4 + K model (Eq. 3.8) through stages 2–3 (e49380a)
 
 **Overall: ~9%.** M0 is about 90% done; the commit and the Stage 2 pass/fail checks are left.
 
@@ -46,7 +74,7 @@ positive, which means no ghost ([App. A, p. 20](https://arxiv.org/pdf/2009.01720
   H_c t ≈ 5 take minutes, so the tests stop at H_c t = 4. CLAUDE.md warns that numerics cannot reach Nature's
   Λ/H_c² ~ 1e120. The problem already appears at our 1e10.
 
-## 2026-11-28 · Stage 3 stability (not committed yet)
+## 2026-11-28 · Stage 3 stability (e49380a)
 
 **Idea.** A background solution can look fine yet be useless if small fluctuations around it blow up. Stage 3 checks two
 conditions at every time step of a stage 2 run: no ghost and no Laplace instability. The paper writes both in terms of
@@ -107,15 +135,12 @@ Repo layout, agent role prompts, literature PDFs and planning doc.
 
 ## Open items
 
-- Commit the Stage 3 and Eq. 3.8 work.
-- Stage 2 pass/fail checks for new candidates:
-  - matter era (H·t ≈ 2/3 over a set span);
-  - attractor;
-  - the Λ/H_c² scan: vary Λ/H_c² over many decades and check that H_c does not move.
-  
-  The Eq. 3.8 result shows that the matter-era check must be quantitative.
-- Fix the numerical floor before the Λ/H_c² scan, either by working in variables measured relative to the Λ-cancelling
-  solution or by using higher precision (mpmath).
+- Commit the stage 2 checks.
+- Stage 2 settings for candidates in M2: starting points, deadline and matter-era span. A realistic matter era spans far
+  more than the factor of 10 in time used here.
+- Fix the numerical floor before scanning models whose φ̇ decays on shell, like Eq. 3.8. Either work in variables measured
+  relative to the Λ-cancelling solution, or use higher precision (mpmath).
+- Condition 4 should test the Planck-mass shift by Λ (MΛ/|λ³| in the Sec. 5 model), not only α_M today.
 - SciPy prints harmless overflow warnings from its numerical Jacobian (atol = 1e-30). An analytic Jacobian would remove them.
 - M1:
   - the α_M bound today, from limits on Ġ/G;
@@ -153,6 +178,9 @@ Repo layout, agent role prompts, literature PDFs and planning doc.
   equation. This is what lets φ absorb any Λ while H stays at H_c.
 - **On shell** (in this log): on the self-tuning solution H = H_c, with φ already cancelling Λ.
 - **Attractor**: a solution that many different starting conditions converge to.
+- **Loitering**: H hovers at an intermediate value for many Hubble times before falling to H_c (Fig. 3).
+- **Λ scan**: rerunning one model with many values of Λ to check that H_c, and the approach to it, do not change.
+- **Tadpole**: a term linear in the field, here the potential −λ³φ (the same meaning as in QFT).
 - **α functions** (Bellini & Sawicki): dimensionless functions of time that summarise how a background affects perturbations.
   - α_M = d ln M*²/d ln a: how fast the Planck mass runs.
   - α_B ("braiding"): kinetic mixing between the scalar and the metric.

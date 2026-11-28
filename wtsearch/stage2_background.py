@@ -1,15 +1,14 @@
 """Stage 2: background dynamics with radiation + matter + large Lambda.
 
 run_background reproduces Figs. 1-3 of arXiv:2009.01720 (tests/test_background.py).
-TODO pass/fail checks for candidates: matter era H ~ 2/(3t), attractor to H_c, step change in Lambda,
-H_c unchanged as Lambda/H_c^2 is scanned over many decades.
+Pass/fail checks for candidates: matter_era, attracts (scanned over decades of Lambda) and survives_lambda_step.
 """
 import numpy as np
 import sympy as sp
 from scipy.integrate import solve_ivp
 from scipy.optimize import newton
 
-from .models import H, Hc, Hdot, Lam, phi, phidot, phiddot
+from .models import H, Hc, Hdot, Lam, Mpl, phi, phidot, phiddot
 from .stage1_symbolic import field_equations
 
 rho_m, rho_r, Lamdot, time = sp.symbols("rho_m rho_r Lambdadot t", real=True)
@@ -48,6 +47,25 @@ def run_background(theory, params, Lambda, H_i, phidot_i, t_span, rho_m_i=0.0, r
     sol.friedmann = friedmann(*sol.y[1:], *vacuum(sol.t), *rho(sol.y[0]))
     sol.ydot = np.array([rhs(t, y) for t, y in zip(sol.t, sol.y.T)]).T
     return sol
+
+
+def reaches(hc):
+    event = lambda t, y: y[1] - 1.001 * hc
+    event.terminal = True
+    return event
+
+
+def matter_era(theory, params, phidot_i, t_i=5.0, span=10.0, tol=1e-2, **kw):
+    """Fig. 3 setup: dust dominated at H_i = 2/(3 t_i); pass if H t stays within tol of 2/3 until span * t_i."""
+    H_i = 2 / (3 * t_i)
+    sol = run_background(theory, params, 1.0, H_i, phidot_i, (t_i, span * t_i), rho_m_i=3 * params[Mpl]**2 * H_i**2, **kw)
+    return sol.success and np.allclose(sol.y[1] * sol.t, 2 / 3, rtol=tol)
+
+
+def attracts(theory, params, Lambda, starts, t_max, **kw):
+    """Pass if every start (H_i, phidot_i) reaches H_c by t_max with the Friedmann constraint held to 1e-8 Lambda."""
+    runs = (run_background(theory, params, Lambda, *start, (0, t_max), events=reaches(params[Hc]), **kw) for start in starts)
+    return all(sol.status == 1 and np.abs(sol.friedmann).max() < 1e-8 * Lambda for sol in runs)
 
 
 def survives_lambda_step(theory, params, phidot_i, Lam_1, Lam_2, tol=1e-6):

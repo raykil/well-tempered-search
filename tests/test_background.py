@@ -1,8 +1,11 @@
 """Stage 2 closure: run_background reproduces the Sec. 5 runs of arXiv:2009.01720 (Figs. 1-3, units M_Lambda = 1)."""
 import numpy as np
+import sympy as sp
 
-from wtsearch.models import LINEAR_G4_K as LIN, SHIFT_SYMMETRIC_G3_G4_K as SEC5, Hc, M, Mpl, k, lam3, s
-from wtsearch.stage2_background import lambda_step, run_background, survives_lambda_step
+from wtsearch.models import LINEAR_G4_K as LIN, SHIFT_SYMMETRIC_G3_G4_K as SEC5, Hc, Lam, M, Mpl, k, lam3, phi, s
+from wtsearch.stage1_symbolic import field_equations
+from wtsearch.stage2_background import (attracts, lambda_step, matter_era, reaches, run_background,
+                                        survives_lambda_step)
 
 HC = 1e-5
 PARAMS = {Hc: HC, Mpl: 1e2, M: 1.0, lam3: -1.0, s: -0.1}  # Sec. 5.2
@@ -12,11 +15,7 @@ PARAMS_1805 = {Hc: 1.0, Mpl: 1e3, M: 0.0, lam3: -1.0, s: -1 / (18 * np.sqrt(2))}
 LIN_PARAMS = {Hc: HC, Mpl: 1e2, M: 1.0, k: 3e9}
 
 
-def reaches_hc(t, y):
-    return y[1] - 1.001 * HC
-
-
-reaches_hc.terminal = True
+reaches_hc = reaches(HC)
 
 
 def test_de_sitter_is_exact():
@@ -48,9 +47,28 @@ def test_radiation_era():
 def test_de_sitter_attracts():
     """Fig. 2: 30 random H_c < H_i < 100 H_c, phidot_i = 3 c_i H_c with 1e-6 < c_i < 1e-2, all reach H_c."""
     rng = np.random.default_rng(0)
-    for H_i, c_i in zip(HC * rng.uniform(1, 100, 30), 10 ** rng.uniform(-6, -2, 30)):
-        sol = run_background(SEC5, PARAMS, 1.0, H_i, 3 * c_i * HC, (0, 1e4 / HC), events=reaches_hc)
-        assert sol.status == 1 and np.abs(sol.friedmann).max() < 1e-8
+    assert attracts(SEC5, PARAMS, 1.0, zip(HC * rng.uniform(1, 100, 30), 3 * HC * 10 ** rng.uniform(-6, -2, 30)), 1e4 / HC)
+
+
+def test_matter_era_check():
+    """Sec. 5 keeps H t = 2/3 to 1% over a factor 10 in t; the Eq. 3.8 model drifts to 0.51 (PROGRESS.md, 2026-11-28)."""
+    assert matter_era(SEC5, PARAMS, 3e-5 * HC)
+    assert not matter_era(LIN, LIN_PARAMS, 1e2, phi_guess=1e6)
+
+
+def test_lambda_only_shifts_planck_mass():
+    """Sec. 5 model: phi -> phi - Lambda/lambda3 removes Lambda everywhere except M_pl^2 -> M_pl^2 - M Lambda/lambda3."""
+    shifted = [e.subs(phi, phi - Lam / lam3) for e in field_equations(SEC5)]
+    renormalized = [e.subs({Lam: 0, Mpl: sp.sqrt(Mpl**2 - M * Lam / lam3)}) for e in field_equations(SEC5)]
+    assert all(sp.simplify(a - b) == 0 for a, b in zip(shifted, renormalized))
+
+
+def test_lambda_scan():
+    """With M = 0, H_c is reached at the same time for Lambda/H_c^2 = 1e8 to 1e22. With M = 1 the shifted Planck mass
+    slows the approach once M Lambda/|lambda3| >~ M_pl^2."""
+    start = [(10 * HC, 3e-3 * HC)]
+    assert all(attracts(SEC5, {**PARAMS, M: 0.0}, lam, start, 10 / HC) for lam in 10.0 ** np.arange(-2, 13))
+    assert attracts(SEC5, PARAMS, 1e4, start, 10 / HC) and not attracts(SEC5, PARAMS, 1e6, start, 10 / HC)
 
 
 def test_linear_g4_k_on_shell():
