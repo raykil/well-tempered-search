@@ -15,7 +15,36 @@ M0 10%, M1 15%, M2 35%, M3 15%, M4 10%, paper 15%. It measures work done; it doe
 | 3 stability | done; α_M bound today left for M1 |
 | 4 data | likelihoods and best fits of the published models done; null test and random control left (M1) |
 
-## 2026-11-28 · M1 fits of the published models (not committed yet)
+## 2026-11-28 · M1 null test: is the M = 0 improvement a fluke? (not committed yet)
+
+**Overall: ~20%.** M1 is about 70% done; the random-search control and a posterior are left.
+
+**Idea.** A model with extra parameters always fits noise a little better, and a knife-edge fit might find a deep dip
+by chance. To measure this, we simulate datasets in which ΛCDM is true and run the exact same fit on each. Each mock is the
+ΛCDM best fit to the real data plus noise drawn with the real covariance. The fraction of mocks that improve as much as
+the real data is the p-value. This is the toy-Monte-Carlo significance familiar from HEP.
+
+- Code:
+  - `stage4_data.mock` draws the noise; a test checks that the mock χ² at the true model averages to the number of measurements.
+  - `null_delta_chi2` runs one mock.
+  - `scripts/m1_null_test.py` runs 300 mocks in parallel (about 10 min on 11 cores).
+- **Calibration with w0wa.** It nests ΛCDM with 2 extra parameters, so Wilks' theorem predicts a mean Δχ² of −2. We get
+  −1.7 (Dovekie) and −1.95 (Pantheon+), and its tail probabilities roughly match χ²₂. So the mocks and fits behave as expected.
+
+| SN sample (+ DESI BAO) | Mocks | Δχ² on real data | Mock mean / median | Mock 5% quantile | p-value |
+| --- | --- | --- | --- | --- | --- |
+| DES-Dovekie | 200 | −6.08 | −0.87 / −0.47 | −3.16 | 0.005 (1 mock), ~2.6σ |
+| Pantheon+ | 100 | −4.72 | −1.06 / −0.45 | −3.95 | 0.04 (4 mocks), ~1.8σ |
+
+- When ΛCDM is true, the M = 0 model usually gains less than 1 in χ², so the gain on real data is rare. The Dovekie p-value
+  rests on a single mock and is uncertain by a factor of a few.
+- This is about as strong as w0wa's preference on the same data (mock p = 0.01 for Dovekie). So the model is picking up
+  the same evolving-dark-energy signal DESI reports, not a pure fluke.
+- This frequentist test ignores how tiny the good parameter region is. BIC (+9), which penalises parameter volume, still
+  favours ΛCDM, and a full Bayesian evidence would punish the fine-tuning even more.
+- This is not yet a data claim: CLAUDE.md also requires a random-search control.
+
+## 2026-11-28 · M1 fits of the published models (6c738d1)
 
 **Overall: ~18%.** M1 is about 55% done: best fits and AIC/BIC are in hand, but the null test, the random-search control
 and a full posterior are not.
@@ -65,7 +94,7 @@ All fits also use DESI DR2 BAO, with h·r_d and the SN offset free in every mode
 - Tests: the two shift identities, Λ-independence of E(z) at M = 0 (Λ = 0, 1, 1e8), published ≈ ΛCDM, and the M = 0
   best fit with its fine-tuning. 31 tests pass.
 
-## 2026-11-28 · Stage 4 likelihoods: DESI DR2 BAO and supernovae (not committed yet)
+## 2026-11-28 · Stage 4 likelihoods: DESI DR2 BAO and supernovae (6c738d1)
 
 **Overall: ~12%.** M0 is done, and M1 is about 20% done: the data and likelihoods are in place, but the well-tempered fits
 are not.
@@ -219,11 +248,11 @@ Repo layout, agent role prompts, literature PDFs and planning doc.
 
 ## Open items
 
-- Commit the stage 4 likelihoods and the M1 fits.
+- Commit the null test.
 - M1 next:
-  - a mock ΛCDM null test: fit the M = 0 model to ΛCDM mocks and see how often Δχ² ≤ −6 by chance;
-  - a random-search control;
-  - a posterior for the M = 0 model, not just a best fit.
+  - a random-search control: how often a random well-tempered-like model gains this much on the real data;
+  - a posterior for the M = 0 model, not just a best fit;
+  - more mocks for Dovekie, since p = 0.005 rests on one mock.
 - Before claiming the first DESI DR2 fit of a well-tempered model, check arXiv (Appleby, Linder, Bernardo).
 - Stage 2 settings for candidates in M2: starting points, deadline and matter-era span. A realistic matter era spans far
   more than the factor of 10 in time used here.
@@ -274,6 +303,8 @@ Repo layout, agent role prompts, literature PDFs and planning doc.
   as a fraction of the critical density 3M_pl²H0².
 - **w, w0wa**: w = P/ρ of the dark energy; w = −1 is a cosmological constant, and w > −1 means its density falls with time.
   w0wa (CPL) is the fit w(a) = w0 + wa(1 − a) that DESI uses to test evolving dark energy.
+- **Mock / null test**: simulated data drawn from a model assumed true (here ΛCDM), used to measure how often a fit
+  improves by chance. It is the cosmology version of toy Monte Carlo.
 - **Coincidence problem**: why a transition between eras happens to occur now, of all times.
 - **AIC, BIC**: model comparison scores, χ²_min + 2k and χ²_min + k ln N, for k fitted parameters and N data points.
   Lower is better; both penalise extra parameters, like a look-elsewhere correction.

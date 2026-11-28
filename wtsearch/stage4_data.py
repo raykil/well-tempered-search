@@ -3,7 +3,7 @@
 Data from data/fetch.sh. The likelihoods follow Cobaya's bao and sn classes (PantheonPlus, DESDovekie): BAO distances in
 units of r_d with h r_d free, and SN magnitudes with the offset (absolute magnitude and H0) projected out of the
 inverse covariance. A model enters only through E(z) = H(z)/H0.
-TODO(M1): mock LCDM null test, random-search control.
+null_delta_chi2 is the mock LCDM null test. TODO(M1): random-search control.
 """
 from pathlib import Path
 
@@ -27,16 +27,39 @@ def comoving(E, z):
 
 def load_bao():
     z, value, kind = np.loadtxt(RAW / "desi_dr2/desi_gaussian_bao_ALL_GCcomb_mean.txt", dtype=str, unpack=True)
-    return z.astype(float), value.astype(float), kind, np.linalg.inv(np.loadtxt(RAW / "desi_dr2/desi_gaussian_bao_ALL_GCcomb_cov.txt"))
+    return z.astype(float), kind, value.astype(float), np.linalg.inv(np.loadtxt(RAW / "desi_dr2/desi_gaussian_bao_ALL_GCcomb_cov.txt"))
 
 
-def bao_chi2(E, data, hrd=None):
-    """chi2 at the given h r_d in Mpc, or minimised over it analytically."""
-    z, value, kind, icov = data
+def bao_model(E, data, hrd=None):
+    """D / r_d at the given h r_d in Mpc, or at the best-fitting h r_d, found analytically."""
+    z, kind, value, icov = data
     DM, DH = comoving(E, z), 1 / E(z)
     t = np.select([kind == "DM_over_rs", kind == "DH_over_rs"], [DM, DH], np.cbrt(z * DM**2 * DH)) * C_KMS / 100
-    r = value - t * (t @ icov @ value / (t @ icov @ t) if hrd is None else 1 / hrd)
-    return r @ icov @ r
+    return t * (t @ icov @ value / (t @ icov @ t) if hrd is None else 1 / hrd)
+
+
+def sn_model(E, data):
+    return 5 * np.log10((1 + data[1]) * comoving(E, data[0]))
+
+
+def chi2(model, data):
+    r = data[2] - model
+    return r @ data[3] @ r
+
+
+def total_chi2(E, bao, sn):
+    return chi2(bao_model(E, bao), bao) + chi2(sn_model(E, sn), sn)
+
+
+def lcdm(om):
+    return lambda z: np.sqrt(om * (1 + z)**3 + 1 - om)
+
+
+def mock(data, model, rng):
+    """data with its measurements replaced by model plus noise drawn from the pseudo-inverse of its precision matrix."""
+    lam, V = np.linalg.eigh(data[3])
+    keep = lam > 1e-9 * lam.max()
+    return *data[:2], model + V[:, keep] @ (rng.standard_normal(keep.sum()) / np.sqrt(lam[keep])), data[3]
 
 
 def _without_offset(icov):
@@ -59,12 +82,6 @@ def load_pantheonplus():
     return d["zHD"][keep], d["zHEL"][keep], d["m_b_corr"][keep], _without_offset(np.linalg.inv(cov[np.ix_(keep, keep)]))
 
 
-def sn_chi2(E, data):
-    z, zhel, mag, icov = data
-    r = mag - 5 * np.log10((1 + zhel) * comoving(E, z))
-    return r @ icov @ r
-
-
 def expansion(theory, params, Lambda, H_i, phidot_i, om0, t_max):
     """E(z) of a stage-2 run that starts matter dominated at H_i and stops today, when rho_m / (3 M_*^2 H^2) = om0."""
     Mstar2, rho_m_i = sp.lambdify(phi, 2 * theory.G4.subs(params)), 3 * params[Mpl]**2 * H_i**2
@@ -78,10 +95,18 @@ def expansion(theory, params, Lambda, H_i, phidot_i, om0, t_max):
     return lambda z: np.interp(z, (np.exp(lna[-1] - lna) - 1)[::-1], H[::-1] / H[-1])
 
 
-def fit(model_E, x0, sn):
+def fit(model_E, x0, sn, bao=None):
     """Best fit to DESI BAO + one SN sample over x; returns chi2_min, AIC, BIC and x, counting h r_d and the SN offset."""
-    bao = load_bao()
-    chi2 = lambda x: np.inf if (E := model_E(x)) is None else bao_chi2(E, bao) + sn_chi2(E, sn)
-    res = minimize(chi2, x0, method="Nelder-Mead", options={"xatol": 1e-4, "fatol": 1e-3})
+    bao = bao or load_bao()
+    res = minimize(lambda x: np.inf if (E := model_E(x)) is None else total_chi2(E, bao, sn), x0, method="Nelder-Mead",
+                   options={"xatol": 1e-4, "fatol": 1e-3})
     k, n = len(x0) + 2, len(bao[0]) + len(sn[0])
     return res.fun, res.fun + 2 * k, res.fun + k * np.log(n), res.x
+
+
+def null_delta_chi2(model_E, x0, bao, sn, seed):
+    """chi2_min(model) - chi2_min(LCDM) on one LCDM mock of (bao, sn), drawn around the LCDM best fit to them."""
+    flat = lambda x: lcdm(x[0])
+    truth, rng = lcdm(fit(flat, [0.3], sn, bao)[3][0]), np.random.default_rng(seed)
+    bao, sn = mock(bao, bao_model(truth, bao), rng), mock(sn, sn_model(truth, sn), rng)
+    return fit(model_E, x0, sn, bao)[0] - fit(flat, [0.3], sn, bao)[0]
