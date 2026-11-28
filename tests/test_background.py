@@ -1,5 +1,6 @@
 """Stage 2 closure: run_background reproduces the Sec. 5 runs of arXiv:2009.01720 (Figs. 1-3, units M_Lambda = 1)."""
 import numpy as np
+import pytest
 import sympy as sp
 
 from wtsearch.models import LINEAR_G4_K as LIN, SHIFT_SYMMETRIC_G3_G4_K as SEC5, Hc, Lam, M, Mpl, k, lam3, phi, s
@@ -56,10 +57,14 @@ def test_matter_era_check():
     assert not matter_era(LIN, LIN_PARAMS, 1e2, phi_guess=1e6)
 
 
-def test_lambda_only_shifts_planck_mass():
-    """Sec. 5 model: phi -> phi - Lambda/lambda3 removes Lambda everywhere except M_pl^2 -> M_pl^2 - M Lambda/lambda3."""
-    shifted = [e.subs(phi, phi - Lam / lam3) for e in field_equations(SEC5)]
-    renormalized = [e.subs({Lam: 0, Mpl: sp.sqrt(Mpl**2 - M * Lam / lam3)}) for e in field_equations(SEC5)]
+@pytest.mark.parametrize("model, shift, constants", [
+    (SEC5, -Lam / lam3, {Mpl: sp.sqrt(Mpl**2 - M * Lam / lam3)}),
+    (LIN, Lam / (6 * Hc**2 * M), {Mpl: sp.sqrt(Mpl**2 + Lam / (6 * Hc**2)), k: k - Lam / (3 * Hc**2)}),
+], ids=["Sec. 5", "Eq. 3.8"])
+def test_lambda_only_shifts_constants(model, shift, constants):
+    """phi -> phi + shift turns the equations with Lambda into those at Lambda = 0 with shifted constants."""
+    shifted = [e.subs(phi, phi + shift) for e in field_equations(model)]
+    renormalized = [e.subs({Lam: 0, **constants}, simultaneous=True) for e in field_equations(model)]
     assert all(sp.simplify(a - b) == 0 for a, b in zip(shifted, renormalized))
 
 

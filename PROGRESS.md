@@ -13,9 +13,93 @@ M0 10%, M1 15%, M2 35%, M3 15%, M4 10%, paper 15%. It measures work done; it doe
 | 1d canonicalize | not started (M2) |
 | 2 background | done: integrator and pass/fail checks (matter era, attractor, Λ step, Λ scan) |
 | 3 stability | done; α_M bound today left for M1 |
-| 4 data | not started (M1) |
+| 4 data | likelihoods and best fits of the published models done; null test and random control left (M1) |
 
-## 2026-11-28 · Stage 2 pass/fail checks and the Λ scan (not committed yet)
+## 2026-11-28 · M1 fits of the published models (not committed yet)
+
+**Overall: ~18%.** M1 is about 55% done: best fits and AIC/BIC are in hand, but the null test, the random-search control
+and a full posterior are not.
+
+**Idea.** The question is whether the published well-tempered models describe the late universe as well as ΛCDM.
+Fitting them at a realistic Λ (~1e120 in Planck units) is impossible numerically, but a symmetry makes it unnecessary.
+- **Shifting φ by a constant moves Λ into other constants, exactly** (SymPy tests for both models). So we can fit at Λ = 0:
+  - Sec. 5 model: M_pl² → M_pl² + MΛ/|λ³|.
+  - Eq. 3.8 model: M_pl² → M_pl² + Λ/(6H_c²) and k → k − Λ/(3H_c²).
+- **Eq. 3.8:** its Planck-mass shift does not depend on M, so a realistic Λ always makes gravity absurdly weak (the
+  App. C runaway). It also failed the stage 2 matter era, so by pipeline rule it is not fitted.
+- **Sec. 5:** a realistic Λ needs MΛ/|λ³| ≪ M_pl², which means M → 0. At M = 0 the model is the original
+  [arXiv:1805.00470](https://arxiv.org/abs/1805.00470) model: Λ drops out completely, and the Planck mass cannot run,
+  so condition 4 holds automatically.
+- **How the fit works:** "today" is set where Ω_m = ρ_m/(3M*²H²) reaches a fitted value. This plays the role of ΛCDM's Ω_m.
+
+| Model (free shape parameters) | SN sample | χ²_min | Δχ² | ΔAIC | ΔBIC |
+| --- | --- | --- | --- | --- | --- |
+| ΛCDM (Ω_m) | DES-Dovekie | 1645.28 | 0 | 0 | 0 |
+| Sec. 5 as published (Ω_m) | DES-Dovekie | 1645.28 | 0.00 | 0.00 | 0.00 |
+| Sec. 5 at M = 0 (Ω_m, s, φ̇_i) | DES-Dovekie | 1639.20 | −6.08 | −2.08 | +8.95 |
+| w0wa (reference, not well-tempered) | DES-Dovekie | 1638.12 | −7.16 | −3.16 | +7.87 |
+| ΛCDM (Ω_m) | Pantheon+ | 1416.14 | 0 | 0 | 0 |
+| Sec. 5 as published (Ω_m) | Pantheon+ | 1416.14 | 0.00 | 0.00 | 0.00 |
+| Sec. 5 at M = 0 (Ω_m, s, φ̇_i) | Pantheon+ | 1411.42 | −4.72 | −0.72 | +10.04 |
+
+All fits also use DESI DR2 BAO, with h·r_d and the SN offset free in every model.
+
+- **As published, Sec. 5 is indistinguishable from ΛCDM.** Today falls in the loitering phase (H0 ≈ 120 H_c), whose
+  energy acts as a cosmological constant. The observed dark energy is then set by the loitering scale, H ∝ |s|^{1/2},
+  not by H_c.
+- **At M = 0 there is a second regime, and the data mildly prefer it.**
+  - Today sits in the final approach to the well-tempered vacuum (H0 ≈ 2.85 H_c).
+  - The dark energy density has fallen ~20% since z = 3 (w > −1). This is the trend behind DESI's w0wa preference, and
+    the fit gets most of w0wa's Δχ².
+  - It has no ghost and no Laplace instability along the run.
+  - **But it is fine-tuned:** a 0.02% change in φ̇_i (at z ≈ 400) raises χ² by more than 1000. The approach must be
+    tuned to happen now, which is a coincidence problem. A coarse grid missed this region entirely.
+- **Verdict so far:** ΔAIC is −2.1 (Dovekie) and −0.7 (Pantheon+), weak at best. ΔBIC of +9 to +10 favours ΛCDM.
+  No well-tempered model beats ΛCDM convincingly.
+- **Caveats:**
+  - These are best fits (Nelder–Mead), not posteriors.
+  - There is no mock null test yet. A knife-edge improvement is exactly what look-elsewhere effects produce.
+  - The runs start matter-only at z ≈ 400.
+- Code: `stage4_data.expansion` turns a stage 2 run into E(z), `fit` returns χ²_min, AIC and BIC, and `bao_chi2` now
+  minimises over h·r_d analytically.
+- Tests: the two shift identities, Λ-independence of E(z) at M = 0 (Λ = 0, 1, 1e8), published ≈ ΛCDM, and the M = 0
+  best fit with its fine-tuning. 31 tests pass.
+
+## 2026-11-28 · Stage 4 likelihoods: DESI DR2 BAO and supernovae (not committed yet)
+
+**Overall: ~12%.** M0 is done, and M1 is about 20% done: the data and likelihoods are in place, but the well-tempered fits
+are not.
+
+**Idea.** M1 fits the published well-tempered models to data. Before we trust our likelihood code on them, it must
+reproduce the published ΛCDM results, the same closure logic as M0. Only the background expansion enters, through
+E(z) = H(z)/H0.
+- **BAO** (baryon acoustic oscillations): a sound wave in the early plasma left a preferred galaxy separation, r_d ≈ 150 Mpc.
+  It is a standard ruler, so DESI measures distances in units of r_d:
+  - D_M, the comoving distance, ∝ ∫dz/E;
+  - D_H = c/H(z);
+  - D_V, a combination of the two.
+  
+  Without an early-universe prior, only the product h·r_d is measured (h = H0/100 km/s/Mpc).
+- **Supernovae** (SNe Ia): standard candles. Their magnitudes give the luminosity distance up to an unknown constant
+  offset (the absolute magnitude together with H0), so only the shape of E(z) is tested.
+
+What was done:
+- `data/fetch.sh` downloads the data, pinned to fixed commits (see `data/README.md`): DESI DR2 BAO (13 points),
+  DES-Dovekie (the recalibrated DES 5-year sample, 1820 SNe) and Pantheon+ (1590 SNe at z > 0.01).
+- `stage4_data.py` follows Cobaya's conventions, the code DESI and DES themselves use. The SN offset is removed
+  analytically. That is equivalent to fitting it, so each SN fit has only Ω_m left.
+- `tests/test_data.py` checks flat ΛCDM posteriors against the published ones. Means must agree within 0.2σ and widths within 5%.
+
+| Data | Ours | Published |
+| --- | --- | --- |
+| DESI DR2 BAO, Ω_m | 0.2978 ± 0.0086 | 0.2975 ± 0.0086 ([Eq. 17, p. 20](https://arxiv.org/pdf/2503.14738v2#page=20)) |
+| DESI DR2 BAO, h·r_d (Mpc) | 101.52 ± 0.74 | 101.54 ± 0.73 |
+| DES-Dovekie, Ω_m | 0.3308 ± 0.0153 | 0.330 ± 0.015 ([abstract](https://arxiv.org/abs/2511.07517)) |
+| Pantheon+, Ω_m | 0.3323 ± 0.0182 | 0.334 ± 0.018 ([abstract](https://arxiv.org/abs/2202.04077)) |
+
+- 27 tests pass. The data tests skip if `data/fetch.sh` has not been run.
+
+## 2026-11-28 · Stage 2 pass/fail checks and the Λ scan (6535388)
 
 **Overall: ~10%.** M0 is essentially done: stages 1–3 run on both published models with no skipped tests. The
 numerical-floor fix carries over to later milestones.
@@ -135,7 +219,12 @@ Repo layout, agent role prompts, literature PDFs and planning doc.
 
 ## Open items
 
-- Commit the stage 2 checks.
+- Commit the stage 4 likelihoods and the M1 fits.
+- M1 next:
+  - a mock ΛCDM null test: fit the M = 0 model to ΛCDM mocks and see how often Δχ² ≤ −6 by chance;
+  - a random-search control;
+  - a posterior for the M = 0 model, not just a best fit.
+- Before claiming the first DESI DR2 fit of a well-tempered model, check arXiv (Appleby, Linder, Bernardo).
 - Stage 2 settings for candidates in M2: starting points, deadline and matter-era span. A realistic matter era spans far
   more than the factor of 10 in time used here.
 - Fix the numerical floor before scanning models whose φ̇ decays on shell, like Eq. 3.8. Either work in variables measured
@@ -181,6 +270,13 @@ Repo layout, agent role prompts, literature PDFs and planning doc.
 - **Loitering**: H hovers at an intermediate value for many Hubble times before falling to H_c (Fig. 3).
 - **Λ scan**: rerunning one model with many values of Λ to check that H_c, and the approach to it, do not change.
 - **Tadpole**: a term linear in the field, here the potential −λ³φ (the same meaning as in QFT).
+- **ΛCDM**: the standard cosmological model, a cosmological constant plus cold dark matter. Ω_m is today's matter density
+  as a fraction of the critical density 3M_pl²H0².
+- **w, w0wa**: w = P/ρ of the dark energy; w = −1 is a cosmological constant, and w > −1 means its density falls with time.
+  w0wa (CPL) is the fit w(a) = w0 + wa(1 − a) that DESI uses to test evolving dark energy.
+- **Coincidence problem**: why a transition between eras happens to occur now, of all times.
+- **AIC, BIC**: model comparison scores, χ²_min + 2k and χ²_min + k ln N, for k fitted parameters and N data points.
+  Lower is better; both penalise extra parameters, like a look-elsewhere correction.
 - **α functions** (Bellini & Sawicki): dimensionless functions of time that summarise how a background affects perturbations.
   - α_M = d ln M*²/d ln a: how fast the Planck mass runs.
   - α_B ("braiding"): kinetic mixing between the scalar and the metric.
