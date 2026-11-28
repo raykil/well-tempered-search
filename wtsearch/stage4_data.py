@@ -3,7 +3,7 @@
 Data from data/fetch.sh. The likelihoods follow Cobaya's bao and sn classes (PantheonPlus, DESDovekie): BAO distances in
 units of r_d with h r_d free, and SN magnitudes with the offset (absolute magnitude and H0) projected out of the
 inverse covariance. A model enters only through E(z) = H(z)/H0.
-null_delta_chi2 is the mock LCDM null test. TODO(M1): random-search control.
+null_delta_chi2 is the mock LCDM null test; the random-search control is scripts/m1_random_control.py.
 """
 from pathlib import Path
 
@@ -89,10 +89,12 @@ def expansion(theory, params, Lambda, H_i, phidot_i, om0, t_max):
     today.terminal = True
     sol = run_background(theory, params, Lambda, H_i, phidot_i, (2 / (3 * H_i), t_max), rho_m_i=rho_m_i, events=today,
                          dense_output=True)
-    if sol.status != 1:
+    if sol.status != 1 or sol.y[0][-1] - sol.y[0][0] < np.log(3.4):
         return None
     lna, H = sol.sol(np.geomspace(*sol.t[[0, -1]], 4000))[:2]
-    return lambda z: np.interp(z, (np.exp(lna[-1] - lna) - 1)[::-1], H[::-1] / H[-1])
+    E = lambda z: np.interp(z, (np.exp(lna[-1] - lna) - 1)[::-1], H[::-1] / H[-1])
+    E.sol = sol
+    return E
 
 
 def fit(model_E, x0, sn, bao=None):

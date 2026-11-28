@@ -2,7 +2,7 @@
 
 M0, the closure test, means reproducing published results before trusting the pipeline on new models. Both published
 well-tempered models now go through stages 1–3 and reproduce arXiv:2009.01720, except one qualitative matter-era claim
-for the Eq. 3.8 model (below). 24 tests pass, with no skips. No search has run yet.
+for the Eq. 3.8 model (below). 32 tests pass, with no skips. No search has run yet.
 Newest entries first. Paper links point to the physical PDF page. Jargon and symbols are defined in the [glossary](#glossary).
 Each entry gives an approximate overall progress toward the finished project and paper. It is weighted
 M0 10%, M1 15%, M2 35%, M3 15%, M4 10%, paper 15%. It measures work done; it does not promise that the search finds a model.
@@ -13,9 +13,52 @@ M0 10%, M1 15%, M2 35%, M3 15%, M4 10%, paper 15%. It measures work done; it doe
 | 1d canonicalize | not started (M2) |
 | 2 background | done: integrator and pass/fail checks (matter era, attractor, Λ step, Λ scan) |
 | 3 stability | done; α_M bound today left for M1 |
-| 4 data | likelihoods and best fits of the published models done; null test and random control left (M1) |
+| 4 data | done: likelihoods, fits of the published models, mock null test and random-search control |
 
-## 2026-11-28 · M1 null test: is the M = 0 improvement a fluke? (not committed yet)
+## 2026-11-28 · M1 random-search control: is the improvement special to well-tempering?
+
+**Overall: ~23%.** M1 is about 85% done. What is left is optional: a posterior for the M = 0 model and more Dovekie mocks.
+
+**Idea.** The null test showed the data really do contain a feature that ΛCDM misses. This control asks the
+complementary question: does well-tempering capture that feature better than any model with the same freedom would? We draw
+random models from our grammar that are *not* well-tempered. Each is fitted exactly like the M = 0 model, with the same
+free parameters (Ω_m, s, φ̇_i), the same start point and the same data (DESI BAO + DES-Dovekie). The idea is the same
+as CosmoAgent's random-search baseline.
+- `wtsearch/stage0_random.py` defines the random family; the Sec. 5 model at M = 0 is one member. Each random model keeps
+  G4 = M_pl²/2, the tadpole −λ³φ and the s/√X term in G3, and adds:
+  - with probability 1/2, a random power X^p in K;
+  - a random G3 term, ln X or a power, in place of the well-tempered ln X.
+  
+  Coefficients are ±10^U(−2,2) in units of the M = 0 best fit.
+- `scripts/m1_random_control.py` ran 110 models (35 min on 11 cores).
+
+| Random models (110) | Count |
+| --- | --- |
+| Fit found (the run reaches today with z ≥ 2.4 covered) | 58 |
+| Δχ² ≤ −6.0, as good as the well-tempered fit to within 0.1 | 43 (39%) |
+| Δχ² ≤ −6.08, i.e. better than the well-tempered fit | 16 (15%); best −8.14 |
+| Those 16 also stable at z ≤ 3 / over the whole run | 9 / 0 |
+| Better than −6.08: random ln X (well-tempered-like) vs random power in G3 | 5 of 26 vs 11 of 84 |
+
+- **Well-tempering is not what improves the fit.**
+  - The models split cleanly: those found either reach Δχ² ≈ −6 or stay ΛCDM-like (Δχ² > −3).
+  - Well-tempered and non-well-tempered G3 terms succeed at similar rates.
+  - So the gain comes from the generic behaviour of this family (the tadpole plus s/√X braiding, with tuned φ̇_i):
+    dark energy that fades in the recent past, the same trend w0wa captures.
+- **Null test and control together:** the data prefer fading dark energy at roughly 2–2.6σ, many flexible scalar models
+  fit it, and well-tempering adds nothing on top. For the search, ΔAIC therefore will not single out well-tempered
+  candidates. The theory conditions (fine-tuning, stability, Planck mass) must do that.
+- **Stability:** no random model is stable over its whole run, and neither is the well-tempered best fit. It has a small
+  gradient instability, c_s² ≈ −2e-4 at z = 400, which disappears by z ≈ 43. The earlier entry said "stable" because I
+  checked only z ≤ 5; it is now corrected.
+- **Cross-check:** CosmoAgent's ΛCDM reference for DES-SN + DESI DR2, χ² = 1645.28 with N = 1833
+  ([arXiv:2610.16536, App. F](https://arxiv.org/abs/2610.16536)), matches ours exactly.
+- **Caveats:**
+  - The rates depend on the coefficient prior, as in CosmoAgent.
+  - 52 of the 110 models failed to integrate and count as failures.
+  - Only the Dovekie combination was run.
+
+## 2026-11-28 · M1 null test: is the M = 0 improvement a fluke? (6c738d1 + user commit)
 
 **Overall: ~20%.** M1 is about 70% done; the random-search control and a posterior are left.
 
@@ -80,7 +123,8 @@ All fits also use DESI DR2 BAO, with h·r_d and the SN offset free in every mode
   - Today sits in the final approach to the well-tempered vacuum (H0 ≈ 2.85 H_c).
   - The dark energy density has fallen ~20% since z = 3 (w > −1). This is the trend behind DESI's w0wa preference, and
     the fit gets most of w0wa's Δχ².
-  - It has no ghost and no Laplace instability along the run.
+  - It has no ghost along the run. It is Laplace-stable from z ≈ 43 on, but slightly unstable before that
+    (c_s² ≈ −2e-4 at z = 400). *Corrected in the random-control entry: this first said "stable", from checking only z ≤ 5.*
   - **But it is fine-tuned:** a 0.02% change in φ̇_i (at z ≈ 400) raises χ² by more than 1000. The approach must be
     tuned to happen now, which is a coincidence problem. A coarse grid missed this region entirely.
 - **Verdict so far:** ΔAIC is −2.1 (Dovekie) and −0.7 (Pantheon+), weak at best. ΔBIC of +9 to +10 favours ΛCDM.
@@ -248,11 +292,9 @@ Repo layout, agent role prompts, literature PDFs and planning doc.
 
 ## Open items
 
-- Commit the null test.
-- M1 next:
-  - a random-search control: how often a random well-tempered-like model gains this much on the real data;
-  - a posterior for the M = 0 model, not just a best fit;
-  - more mocks for Dovekie, since p = 0.005 rests on one mock.
+- M1 leftovers (optional): a posterior for the M = 0 model, and more Dovekie mocks, since p = 0.005 rests on one mock.
+- Before M2: since data fits cannot separate well-tempered candidates, rank them by the theory conditions. One way is to
+  add the early-time Laplace check and a fine-tuning measure, such as the χ² sensitivity to φ̇_i, as stage 3 and 4 outputs.
 - Before claiming the first DESI DR2 fit of a well-tempered model, check arXiv (Appleby, Linder, Bernardo).
 - Stage 2 settings for candidates in M2: starting points, deadline and matter-era span. A realistic matter era spans far
   more than the factor of 10 in time used here.
@@ -260,11 +302,7 @@ Repo layout, agent role prompts, literature PDFs and planning doc.
   relative to the Λ-cancelling solution, or use higher precision (mpmath).
 - Condition 4 should test the Planck-mass shift by Λ (MΛ/|λ³| in the Sec. 5 model), not only α_M today.
 - SciPy prints harmless overflow warnings from its numerical Jacobian (atol = 1e-30). An analytic Jacobian would remove them.
-- M1:
-  - the α_M bound today, from limits on Ġ/G;
-  - stage 4 data loaders;
-  - a null test: fit mock ΛCDM data and check that nothing is "discovered";
-  - a random-search control: how often random models improve the fit by chance.
+- M1: the α_M bound today, from limits on Ġ/G.
 - Stage 1d canonicalize (M2): map equivalent models, for example ones related by a field redefinition, to a single form.
   `agents/memory/tried.jsonl` is still empty because no search has run.
 
@@ -305,6 +343,8 @@ Repo layout, agent role prompts, literature PDFs and planning doc.
   w0wa (CPL) is the fit w(a) = w0 + wa(1 − a) that DESI uses to test evolving dark energy.
 - **Mock / null test**: simulated data drawn from a model assumed true (here ΛCDM), used to measure how often a fit
   improves by chance. It is the cosmology version of toy Monte Carlo.
+- **Random-search control**: fit models drawn at random from the same grammar, with the same procedure, to see whether
+  the model of interest does better than chance would.
 - **Coincidence problem**: why a transition between eras happens to occur now, of all times.
 - **AIC, BIC**: model comparison scores, χ²_min + 2k and χ²_min + k ln N, for k fitted parameters and N data points.
   Lower is better; both penalise extra parameters, like a look-elsewhere correction.
