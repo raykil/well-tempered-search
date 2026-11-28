@@ -2,7 +2,7 @@
 
 M0, the closure test, means reproducing published results before trusting the pipeline on new models. Both published
 well-tempered models now go through stages 1–3 and reproduce arXiv:2009.01720, except one qualitative matter-era claim
-for the Eq. 3.8 model (below). 32 tests pass, with no skips. No search has run yet.
+for the Eq. 3.8 model (below). 33 tests pass, with no skips. No search has run yet.
 Newest entries first. Paper links point to the physical PDF page. Jargon and symbols are defined in the [glossary](#glossary).
 Each entry gives an approximate overall progress toward the finished project and paper. It is weighted
 M0 10%, M1 15%, M2 35%, M3 15%, M4 10%, paper 15%. It measures work done; it does not promise that the search finds a model.
@@ -12,8 +12,32 @@ M0 10%, M1 15%, M2 35%, M3 15%, M4 10%, paper 15%. It measures work done; it doe
 | 1a–1c symbolic (Λ cancels, degeneracy, non-degeneracy) | done, matches the paper |
 | 1d canonicalize | not started (M2) |
 | 2 background | done: integrator and pass/fail checks (matter era, attractor, Λ step, Λ scan) |
-| 3 stability | done; α_M bound today left for M1 |
+| 3 stability | done, including the Ġ/G bound today |
 | 4 data | done: likelihoods, fits of the published models, mock null test and random-search control |
+
+## 2026-11-28 · M1 finished: the Ġ/G bound today (condition 4)
+
+**Overall: ~24%.** M1 is about 95% done. Only optional leftovers remain: a posterior for the M = 0 model and more
+Dovekie mocks. Next is M2, the agent search, which needs Fable.
+
+**Idea.** Newton's G is set by the effective Planck mass, G ∝ 1/M*². A running Planck mass therefore makes G drift, at
+the rate Ġ/G = −α_M H. Lunar laser ranging (LLR) constrains that drift today. It gives Ġ/G = (−5.0 ± 9.6)×10⁻¹⁵ yr⁻¹
+([Biskupek, Müller & Torre, arXiv:2012.12032, Table 1](https://arxiv.org/pdf/2012.12032v1#page=7)). With
+H0 = 68 km/s/Mpc = 7.0×10⁻¹¹ yr⁻¹, this means −2×10⁻⁴ ≲ α_M ≲ 3.5×10⁻⁴ today, at 2σ. Appleby & Linder only ask for
+α_M ≲ 1 ([App. A](https://arxiv.org/pdf/2009.01720v1#page=19)), so LLR is far tighter.
+- `stage3_stability.gdot_today_ok(theory, params, sol)` evaluates α_M at the last point of a run, which is today in the
+  stage 4 runs. It passes if Ġ/G is within 2σ of the LLR value.
+- **Test:**
+  - The Fig. 3 run ends with α_M ≈ 2×10⁻¹¹ and passes.
+  - The Eq. 3.8 matter run ends with α_M ≈ 0.97 and fails.
+  - The Sec. 5 model at M = 0, and every random-control model, has a constant G4, so α_M = 0 exactly.
+- **Caveats:**
+  - **Local G:** the check assumes that the G measured locally follows 1/M*². That holds when the scalar's fifth force is
+    screened near the Earth and Moon. An unscreened model would also need the scalar-exchange factor.
+  - **Error convention:** the paper does not say whether ± is 1σ. Reading it as 1σ gives the looser bound.
+  - **Only today:** condition 4 in full also needs the Planck-mass shift by Λ (open item).
+  - **h:** h is fixed at 0.68, and the bound on α_M scales as 1/h.
+- 33 tests pass.
 
 ## 2026-11-28 · M1 random-search control: is the improvement special to well-tempering?
 
@@ -302,7 +326,6 @@ Repo layout, agent role prompts, literature PDFs and planning doc.
   relative to the Λ-cancelling solution, or use higher precision (mpmath).
 - Condition 4 should test the Planck-mass shift by Λ (MΛ/|λ³| in the Sec. 5 model), not only α_M today.
 - SciPy prints harmless overflow warnings from its numerical Jacobian (atol = 1e-30). An analytic Jacobian would remove them.
-- M1: the α_M bound today, from limits on Ġ/G.
 - Stage 1d canonicalize (M2): map equivalent models, for example ones related by a field redefinition, to a single form.
   `agents/memory/tried.jsonl` is still empty because no search has run.
 
@@ -353,6 +376,10 @@ Repo layout, agent role prompts, literature PDFs and planning doc.
   - α_B ("braiding"): kinetic mixing between the scalar and the metric.
   - α_K ("kineticity"): the scalar's own kinetic term.
   - α_T: the excess speed of gravitational waves. It is 0 here because G4 depends only on φ and G5 = 0.
+- **Ġ/G, LLR**: the fractional drift of Newton's G per year. Lunar laser ranging (LLR) times laser pulses bounced off
+  reflectors on the Moon, and a drifting G would show up in the Moon's orbit over the 50 years of data.
+- **Screening**: a nonlinear effect that hides the scalar's extra force near dense bodies such as the Earth. In Horndeski
+  models it comes from terms like G3(X) (the Vainshtein mechanism), so local tests see GR with G ∝ 1/M*².
 - **Ghost**: a physical mode with a wrong-sign kinetic term, so it carries negative energy and the vacuum is unstable.
   This is not a Faddeev–Popov ghost. The no-ghost condition is α_K + 3α_B²/2 ≥ 0.
 - **Laplace (gradient) instability**: the sound speed squared c_s² is negative, so ω² = c_s²k² < 0 and short-wavelength

@@ -4,7 +4,8 @@ import sympy as sp
 from wtsearch.models import (G_EQUALS_RM, LINEAR_G4_K, SHIFT_SYMMETRIC_G3_G4_K as SEC5, H, Hc, M, Mpl, Theory, X, k, lam3,
                              phi, phidot, phiddot, r, s)
 from wtsearch.stage2_background import run_background
-from wtsearch.stage3_stability import alphas, laplace, no_ghost, stability
+from wtsearch.stage3_stability import alphas, gdot_today_ok, laplace, no_ghost, stability
+from wtsearch.stage4_data import expansion
 from test_background import HC, LIN_PARAMS, PARAMS, reaches_hc
 
 M_star2 = Mpl**2 + M * phi
@@ -53,3 +54,11 @@ def test_linear_g4_k_stable_attractor():
     for H_i in (3 * HC, 30 * HC):
         sol = run_background(LINEAR_G4_K, LIN_PARAMS, 1.0, H_i, 1e2, (0, 1e3 / HC), phi_guess=1e6, events=reaches_hc)
         assert sol.status == 1 and min(c.min() for c in stability(LINEAR_G4_K, LIN_PARAMS, sol)) > 0
+
+
+def test_gdot_today():
+    """Condition 4: the Fig. 3 run ends with alpha_M ~ 2e-11, inside the lunar laser ranging bound; the Eq. 3.8 matter run,
+    whose Planck mass doubles, ends with alpha_M ~ 1 and fails."""
+    fig3 = expansion(SEC5, PARAMS, 1.0, 2 / 15, 3e-5 * HC, 0.3, 2e3 / HC).sol
+    lin = run_background(LINEAR_G4_K, LIN_PARAMS, 1.0, 2 / 15, 1e2, (5, 50), rho_m_i=3e4 * (2 / 15)**2, phi_guess=1e6)
+    assert gdot_today_ok(SEC5, PARAMS, fig3) and not gdot_today_ok(LINEAR_G4_K, LIN_PARAMS, lin)
